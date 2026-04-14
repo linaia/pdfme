@@ -54,7 +54,16 @@
     "@pdfme/pdf-lib": "*",
     "pdfjs-dist": "^5.5.207"
   },
+  "peerDependencies": {
+    "puppeteer": ">=20.0.0"
+  },
+  "peerDependenciesMeta": {
+    "puppeteer": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "@pdfme/generator": "*"
+    "@pdfme/generator": "*",
+    "puppeteer": "^24.40.0"
   }
 }

@@ -43,3 +43,5 @@ export const pdf2size = async (pdf: ArrayBuffer | Uint8Array, options: Pdf2SizeO
 };
 
 export { img2pdf } from './img2pdf.js';
+export { html2template } from './html2template.js';
+export type { Html2TemplateOptions, Html2TemplateResult } from './html2template-types.js';
