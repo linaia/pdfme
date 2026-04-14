@@ -30,13 +30,25 @@ function domWalker(): RawElement[] {
     return text.trim();
   }
 
-  function hasVisibleChildren(el: Element): boolean {
+  /**
+   * Check if an element has visible **block-level** children.
+   * Inline elements (span, strong, em, sup, sub, a, b, i, small, label)
+   * are NOT counted — they are part of the parent's text flow.
+   * This ensures that `<div>Nom <span>*</span> :</div>` is treated as a leaf.
+   */
+  function hasVisibleBlockChildren(el: Element): boolean {
+    const INLINE_TAGS = new Set([
+      'SPAN', 'STRONG', 'EM', 'B', 'I', 'A', 'SUP', 'SUB',
+      'SMALL', 'LABEL', 'ABBR', 'CITE', 'CODE', 'U', 'S', 'BR',
+    ]);
     for (const child of el.children) {
+      if (INLINE_TAGS.has(child.tagName)) continue;
       const style = window.getComputedStyle(child);
-      if (style.display !== 'none' && style.visibility !== 'hidden') {
-        const rect = child.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) return true;
-      }
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      // Also skip elements that are CSS inline/inline-block
+      if (style.display === 'inline' || style.display === 'inline-block') continue;
+      const rect = child.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) return true;
     }
     return false;
   }
@@ -119,13 +131,25 @@ function domWalker(): RawElement[] {
       return;
     }
 
-    // Field-input heuristic (empty editable field)
+    // Field-input heuristic (empty editable field with dotted underline)
+    // Emit two elements: a line at the bottom (dotted underline) + an editable text field
     if (classes.includes('field-input')) {
+      const s = extractStyle();
+      // Line at the bottom of the field
+      results.push({
+        tag: 'HR',
+        classes: ['field-input-line'],
+        rect: { x: rect.x, y: rect.y + rect.height - 1, width: rect.width, height: 1 },
+        style: s,
+        textContent: '',
+        isLeaf: true,
+      });
+      // Editable text field overlay
       results.push({
         tag,
         classes,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-        style: extractStyle(),
+        style: s,
         textContent: '',
         isLeaf: true,
       });
@@ -134,7 +158,7 @@ function domWalker(): RawElement[] {
 
     // Leaf text node — has text but no visible child elements
     const directText = getDirectTextContent(el);
-    const isLeaf = !hasVisibleChildren(el);
+    const isLeaf = !hasVisibleBlockChildren(el);
 
     if (isLeaf && directText) {
       results.push({
@@ -279,7 +303,7 @@ function buildSchema(
         foundVars.push(...sub.foundVars);
       }
 
-      const isEditable = raw.classes.includes('field-input');
+      let isEditable = raw.classes.includes('field-input');
 
       // Check if multiVariableText
       if (foundVars.length > 1) {
@@ -292,6 +316,8 @@ function buildSchema(
           defaults[v] = variables?.[v] || '';
         }
         base.content = JSON.stringify(defaults);
+        // multiVariableText must not be readOnly (pdfme uses content as input)
+        isEditable = true;
       } else {
         base.content = content;
       }
